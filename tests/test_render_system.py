@@ -192,8 +192,8 @@ def test_render_no_notification_when_none():
     # Should not crash
     grid = system.render(world)
 
-    # Top row should be all dots (default)
-    assert all(cell['char'] == '.' for cell in grid[0])
+    # Interior row should be all dots (default)
+    assert all(cell['char'] == '.' for cell in grid[1][1:-1])
 
 
 def test_render_without_item_pickup_system():
@@ -208,8 +208,8 @@ def test_render_without_item_pickup_system():
     # Should not crash
     grid = system.render(world)
 
-    # Top row should be all dots (default)
-    assert all(cell['char'] == '.' for cell in grid[0])
+    # Interior row should be all dots (default)
+    assert all(cell['char'] == '.' for cell in grid[1][1:-1])
 
 
 def test_render_displays_minimap_overlay():

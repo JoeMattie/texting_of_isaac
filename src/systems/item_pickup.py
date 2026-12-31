@@ -2,10 +2,10 @@
 from typing import Optional
 import esper
 import math
-from src.components.core import Position
+from src.components.core import Position, Health
 from src.components.combat import Stats, Collider
 from src.components.game import Player, Item, CollectedItems
-from src.components.currency import Coin, BombPickup
+from src.components.currency import Coin, BombPickup, HeartPickup
 from src.components.dungeon import Currency
 
 
@@ -102,6 +102,29 @@ class ItemPickupSystem(esper.Processor):
                     self.notification = f"+{bomb_pickup.quantity} bomb{'s' if bomb_pickup.quantity != 1 else ''}"
                     self.notification_timer = Config.NOTIFICATION_DURATION
 
+        # Heart pickup
+        for player_ent, (player, player_pos) in esper.get_components(Player, Position):
+            if not esper.entity_exists(player_ent):
+                continue
+            if not esper.has_component(player_ent, Health):
+                continue
+            health = esper.component_for_entity(player_ent, Health)
+
+            for heart_ent, (heart_pickup, heart_pos) in list(esper.get_components(HeartPickup, Position)):
+                if not esper.entity_exists(heart_ent):
+                    continue
+                # Skip if player is already at full health
+                if health.current >= health.max:
+                    continue
+
+                distance = ((player_pos.x - heart_pos.x) ** 2 + (player_pos.y - heart_pos.y) ** 2) ** 0.5
+                if distance < Config.ITEM_PICKUP_RADIUS:
+                    healed = min(heart_pickup.heal_amount, health.max - health.current)
+                    health.current += healed
+                    esper.delete_entity(heart_ent)
+                    self.notification = f"+{healed} health"
+                    self.notification_timer = Config.NOTIFICATION_DURATION
+
     def _check_overlap(self, pos1: Position, col1: Collider, pos2: Position, col2: Collider) -> bool:
         """Check if two circles overlap.
 
@@ -135,6 +158,24 @@ class ItemPickupSystem(esper.Processor):
             elif stat_name in ["speed", "shot_speed"]:
                 # Multiplicative stats
                 setattr(stats, stat_name, getattr(stats, stat_name) * value)
+            elif stat_name == "max_hp":
+                if esper.has_component(player_ent, Health):
+                    health = esper.component_for_entity(player_ent, Health)
+                    health.max = max(1, health.max + int(value))
+                    health.current = max(1, min(health.max, health.current + int(value)))
+
+        # Clamp stats to valid ranges
+        stats.damage = max(0.0, stats.damage)
+        stats.fire_rate = max(0.1, stats.fire_rate)
+        stats.speed = max(0.5, stats.speed)
+        stats.shot_speed = max(1.0, stats.shot_speed)
+
+        # Apply special effects
+        if "set_hp_1" in item.special_effects:
+            if esper.has_component(player_ent, Health):
+                health = esper.component_for_entity(player_ent, Health)
+                health.max = 1
+                health.current = 1
 
         # Add to collected items
         if not esper.has_component(player_ent, CollectedItems):

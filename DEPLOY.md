@@ -20,7 +20,7 @@ The Texting of Isaac web frontend consists of two services:
 2. Add GitHub repository
 3. Configure build settings:
    - Build Command: `uv sync`
-   - Start Command: `uv run python -m src.web.server`
+   - Start Command: `uv run python -m src.web`
    - Port: 8765
 4. Add environment variables (if needed)
 5. Deploy
@@ -31,7 +31,7 @@ The Texting of Isaac web frontend consists of two services:
 2. Connect GitHub repository
 3. Configure:
    - Build Command: `uv sync`
-   - Start Command: `uv run python -m src.web.server`
+   - Start Command: `uv run python -m src.web`
    - Port: 8765
 4. Deploy
 
@@ -41,7 +41,7 @@ The Texting of Isaac web frontend consists of two services:
 2. Connect GitHub repository
 3. Configure:
    - Build Command: `uv sync`
-   - Run Command: `uv run python -m src.web.server`
+   - Run Command: `uv run python -m src.web`
    - Port: 8765
 4. Deploy
 
@@ -100,7 +100,7 @@ Required:
 ### Test Backend Locally
 
 ```bash
-uv run python -m src.web.server
+uv run python -m src.web
 ```
 
 ### Test Frontend Locally

@@ -16,6 +16,7 @@ def spawn_coin(world_name: str, x: float, y: float, value: int = 1) -> int:
     Returns:
         Entity ID of created coin
     """
+    esper.switch_world(world_name)
     coin_ent = esper.create_entity()
     esper.add_component(coin_ent, Position(x, y))
     esper.add_component(coin_ent, Sprite("$", "yellow"))
@@ -36,6 +37,7 @@ def spawn_bomb_pickup(world_name: str, x: float, y: float, quantity: int = 1) ->
     Returns:
         Entity ID of created bomb pickup
     """
+    esper.switch_world(world_name)
     bomb_ent = esper.create_entity()
     esper.add_component(bomb_ent, Position(x, y))
     esper.add_component(bomb_ent, Sprite("B", "cyan"))
@@ -56,6 +58,7 @@ def spawn_heart(world_name: str, x: float, y: float, heal_amount: int = 1) -> in
     Returns:
         Entity ID of created heart pickup
     """
+    esper.switch_world(world_name)
     heart_ent = esper.create_entity()
     esper.add_component(heart_ent, Position(x, y))
     esper.add_component(heart_ent, Sprite("♥", "red"))

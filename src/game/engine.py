@@ -98,6 +98,10 @@ class GameEngine:
         """
         self.delta_time = dt
 
+        # ShootingSystem reads aim direction from InputSystem state
+        self.shooting_system.shoot_x = self.input_system.shoot_x
+        self.shooting_system.shoot_y = self.input_system.shoot_y
+
         # Set delta time on systems that need it
         self.movement_system.dt = dt
         self.shooting_system.dt = dt
@@ -112,6 +116,14 @@ class GameEngine:
         # Process all systems
         esper.switch_world(self.world_name)
         esper.process()
+
+        # Apply pending floor transition after systems have run
+        room_manager = getattr(self.collision_system, "room_manager", None)
+        if room_manager and self.floor_transition_system.pending_floor_transition:
+            room_manager.advance_to_next_floor(
+                self.floor_transition_system.target_floor
+            )
+            self.floor_transition_system.reset_transition()
 
     def stop(self):
         """Stop the game engine."""

@@ -15,6 +15,7 @@ export type EntityType =
     | 'projectile'
     | 'projectile_player'
     | 'projectile_enemy'
+    | 'enemy_projectile'
     | 'door'
     | 'door_open'
     | 'door_locked'
@@ -49,6 +50,7 @@ const FALLBACK_COLORS: Record<EntityType, string> = {
     projectile:       '#00ffff',
     projectile_player:'#00ffff',
     projectile_enemy: '#ff00aa',
+    enemy_projectile: '#ff00aa',
     door:             '#8b4513',
     door_open:        '#8b4513',
     door_locked:      '#5c2e00',
@@ -72,6 +74,26 @@ const ATLAS_SPRITE_NAMES: EntityType[] = [
     'door_open', 'door_locked', 'wall', 'obstacle', 'floor', 'unknown',
     'heart', 'heart_half', 'coin', 'bomb', 'item', 'powerup',
 ];
+
+/** Server entity type → atlas texture alias. */
+const TEXTURE_ALIASES: Partial<Record<EntityType, EntityType>> = {
+    projectile: 'projectile_player',
+    enemy_projectile: 'projectile_enemy',
+    door: 'door_open',
+};
+
+/**
+ * Resolve an arbitrary server entity type to a supported sprite type.
+ * Unknown enemy/boss variants fall back to a base sprite instead of failing.
+ */
+export function resolveEntityType(entityType: string): EntityType {
+    if (Object.prototype.hasOwnProperty.call(FALLBACK_COLORS, entityType)) {
+        return entityType as EntityType;
+    }
+    if (entityType.startsWith('enemy_')) return 'enemy_chaser';
+    if (entityType.startsWith('boss_')) return 'boss_A';
+    return 'unknown';
+}
 
 export class SpriteManager {
     private atlas: SpriteAtlas;
@@ -115,12 +137,12 @@ export class SpriteManager {
             }
         }
 
-        // Aliases: 'projectile' → 'projectile_player', 'door' → 'door_open'
-        if (this.atlas.textures['projectile_player']) {
-            this.atlas.textures['projectile'] = this.atlas.textures['projectile_player'];
-        }
-        if (this.atlas.textures['door_open']) {
-            this.atlas.textures['door'] = this.atlas.textures['door_open'];
+        // Aliases: server entity types map onto atlas frame names
+        for (const [alias, source] of Object.entries(TEXTURE_ALIASES) as [EntityType, EntityType][]) {
+            const sourceTexture = this.atlas.textures[source];
+            if (sourceTexture) {
+                this.atlas.textures[alias] = sourceTexture;
+            }
         }
 
         this.atlas.loaded = true;
@@ -150,7 +172,11 @@ export class SpriteManager {
         if (!this.atlas.loaded) {
             return null;
         }
-        return this.atlas.textures[entityType] ?? null;
+        const direct = this.atlas.textures[entityType];
+        if (direct) return direct;
+        const alias = TEXTURE_ALIASES[entityType];
+        if (alias) return this.atlas.textures[alias] ?? null;
+        return null;
     }
 
     isLoaded(): boolean {

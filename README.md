@@ -131,7 +131,7 @@ You'll need **two terminal windows**:
 **Terminal 1 - Start the game server:**
 ```bash
 # From project root
-uv run python -m src.web.server
+uv run python -m src.web
 ```
 
 **Terminal 2 - Start the frontend:**

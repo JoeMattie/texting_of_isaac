@@ -31,6 +31,8 @@ class GameSession:
         self.room_manager: Optional[RoomManager] = None
         # Track currently pressed keys
         self.pressed_keys: Set[str] = set()
+        # Edge-trigger latch for the bomb key (held key places only one bomb)
+        self._bomb_was_pressed: bool = False
         # Floor progression
         self.current_floor: int = 1
 
@@ -43,15 +45,15 @@ class GameSession:
         self.engine = GameEngine(dungeon=self.dungeon, world_name=self.world_name)
 
         # Create RoomManager and register as processor
-        self.room_manager = RoomManager(self.dungeon, current_floor=self.current_floor)
         esper.switch_world(self.world_name)
+        self.room_manager = RoomManager(self.dungeon, current_floor=self.current_floor)
         esper.add_processor(self.room_manager, priority=4.8)
 
-        # Wire RoomManager to CollisionSystem for door transitions
+        # Wire RoomManager to CollisionSystem for door transitions and engine for floor progress
         self.engine.collision_system.room_manager = self.room_manager
+        self.engine.room_manager = self.room_manager
 
         # Create player at dungeon start position
-        start_room = self.dungeon.rooms[self.dungeon.start_position]
         create_player(self.world_name, Config.ROOM_WIDTH / 2, Config.ROOM_HEIGHT / 2)
 
         # Spawn initial room contents (doors, enemies if any)
@@ -97,8 +99,10 @@ class GameSession:
                 shoot_x += dx
                 shoot_y += dy
 
-        # Check for bomb key
-        bomb_pressed = 'e' in self.pressed_keys or ' ' in self.pressed_keys
+        # Check for bomb key (edge-triggered so holding the key places one bomb)
+        bomb_held = 'e' in self.pressed_keys or ' ' in self.pressed_keys
+        bomb_pressed = bomb_held and not self._bomb_was_pressed
+        self._bomb_was_pressed = bomb_held
 
         # Clamp to -1, 0, 1 range
         move_x = max(-1, min(1, move_x))
@@ -113,6 +117,8 @@ class GameSession:
         """Export visited rooms for minimap display."""
         if not self.dungeon:
             return []
+        if self.dungeon.start_position in self.dungeon.rooms:
+            self.dungeon.rooms[self.dungeon.start_position].visited = True
         rooms = []
         for pos, room in self.dungeon.rooms.items():
             if room.visited:
@@ -133,6 +139,10 @@ class GameSession:
             if self.room_manager:
                 room_position = list(self.room_manager.current_position)
                 self.current_floor = self.room_manager.current_floor
+            # Add room position for renderer and minimap
+            if room_position is not None:
+                state.setdefault('room', {})['position'] = room_position
+
             # Add session metadata
             game_state = 'playing'
             if self.engine.game_state_system:

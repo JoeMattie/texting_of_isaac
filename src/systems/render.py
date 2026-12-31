@@ -29,10 +29,19 @@ class RenderSystem(esper.Processor):
         Returns:
             2D grid of cells with char and color
         """
-        return [
+        grid = [
             [{'char': '.', 'color': 'white'} for _ in range(Config.ROOM_WIDTH)]
             for _ in range(Config.ROOM_HEIGHT)
         ]
+        # Draw border walls (entities drawn later overwrite them)
+        wall = {'char': '#', 'color': 'grey'}
+        for x in range(Config.ROOM_WIDTH):
+            grid[0][x] = dict(wall)
+            grid[Config.ROOM_HEIGHT - 1][x] = dict(wall)
+        for y in range(Config.ROOM_HEIGHT):
+            grid[y][0] = dict(wall)
+            grid[y][Config.ROOM_WIDTH - 1] = dict(wall)
+        return grid
 
     def render(self, world_name: str) -> List[List[Dict]]:
         """Render all entities to a grid.

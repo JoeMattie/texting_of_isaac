@@ -1,5 +1,4 @@
 import * as PIXI from 'pixi.js';
-import { Emitter, upgradeConfig } from '@pixi/particle-emitter';
 
 /**
  * Color mapping for particle effects by entity type.
@@ -38,32 +37,33 @@ export function getParticleColor(entityType: string): string {
     return PARTICLE_COLORS[entityType] || '#ffffff';
 }
 
+/** Emitter parameters for a particle effect. */
+export interface EmitterTemplateConfig {
+    lifetime: { min: number; max: number };
+    frequency: number;
+    emitterLifetime: number;
+    maxParticles: number;
+    addAtBack: boolean;
+    speed: number;
+    scaleStart: number;
+    scaleEnd: number;
+}
+
 /**
- * Emitter configuration for different particle effects.
- * These are templates that get color applied at spawn time.
+ * Effect configuration data. Kept as plain data so tests and tools can inspect
+ * particle counts/lifetimes without depending on an emitter library.
  */
 export const EMITTER_CONFIGS = {
     /** Small particles behind moving projectiles */
     trail: {
-        lifetime: { min: 0.1, max: 0.2 },
-        frequency: 0.01,
-        emitterLifetime: -1,
-        maxParticles: 50,
+        lifetime: { min: 0.12, max: 0.22 },
+        frequency: 0.02,
+        emitterLifetime: 0.08,
+        maxParticles: 5,
         addAtBack: true,
-        behaviors: [
-            {
-                type: 'alpha',
-                config: { alpha: { list: [{ value: 0.8, time: 0 }, { value: 0, time: 1 }] } }
-            },
-            {
-                type: 'scale',
-                config: { scale: { list: [{ value: 0.3, time: 0 }, { value: 0.1, time: 1 }] } }
-            },
-            {
-                type: 'moveSpeed',
-                config: { speed: { list: [{ value: 20, time: 0 }, { value: 0, time: 1 }] } }
-            },
-        ]
+        speed: 20,
+        scaleStart: 0.35,
+        scaleEnd: 0.1,
     },
 
     /** Dramatic burst on enemy death */
@@ -73,24 +73,9 @@ export const EMITTER_CONFIGS = {
         emitterLifetime: 0.08,
         maxParticles: 30,
         addAtBack: false,
-        behaviors: [
-            {
-                type: 'alpha',
-                config: { alpha: { list: [{ value: 1, time: 0 }, { value: 0.6, time: 0.5 }, { value: 0, time: 1 }] } }
-            },
-            {
-                type: 'scale',
-                config: { scale: { list: [{ value: 0.8, time: 0 }, { value: 0.3, time: 0.7 }, { value: 0.05, time: 1 }] } }
-            },
-            {
-                type: 'moveSpeed',
-                config: { speed: { list: [{ value: 300, time: 0 }, { value: 80, time: 0.5 }, { value: 10, time: 1 }] } }
-            },
-            {
-                type: 'rotation',
-                config: { minStart: 0, maxStart: 360 }
-            },
-        ]
+        speed: 300,
+        scaleStart: 0.8,
+        scaleEnd: 0.05,
     },
 
     /** Small sparks on projectile impact */
@@ -100,24 +85,9 @@ export const EMITTER_CONFIGS = {
         emitterLifetime: 0.04,
         maxParticles: 8,
         addAtBack: false,
-        behaviors: [
-            {
-                type: 'alpha',
-                config: { alpha: { list: [{ value: 1, time: 0 }, { value: 0, time: 1 }] } }
-            },
-            {
-                type: 'scale',
-                config: { scale: { list: [{ value: 0.35, time: 0 }, { value: 0.05, time: 1 }] } }
-            },
-            {
-                type: 'moveSpeed',
-                config: { speed: { list: [{ value: 180, time: 0 }, { value: 20, time: 1 }] } }
-            },
-            {
-                type: 'rotation',
-                config: { minStart: 0, maxStart: 360 }
-            },
-        ]
+        speed: 180,
+        scaleStart: 0.35,
+        scaleEnd: 0.05,
     },
 
     /** Upward burst for heart pickup */
@@ -127,24 +97,9 @@ export const EMITTER_CONFIGS = {
         emitterLifetime: 0.15,
         maxParticles: 18,
         addAtBack: false,
-        behaviors: [
-            {
-                type: 'alpha',
-                config: { alpha: { list: [{ value: 1, time: 0 }, { value: 0.8, time: 0.5 }, { value: 0, time: 1 }] } }
-            },
-            {
-                type: 'scale',
-                config: { scale: { list: [{ value: 0.5, time: 0 }, { value: 0.2, time: 0.6 }, { value: 0.05, time: 1 }] } }
-            },
-            {
-                type: 'moveSpeed',
-                config: { speed: { list: [{ value: 120, time: 0 }, { value: 30, time: 1 }] } }
-            },
-            {
-                type: 'rotation',
-                config: { minStart: 240, maxStart: 300 }
-            },
-        ]
+        speed: 120,
+        scaleStart: 0.5,
+        scaleEnd: 0.05,
     },
 
     /** Coin sparkle pickup effect */
@@ -154,24 +109,9 @@ export const EMITTER_CONFIGS = {
         emitterLifetime: 0.12,
         maxParticles: 12,
         addAtBack: false,
-        behaviors: [
-            {
-                type: 'alpha',
-                config: { alpha: { list: [{ value: 1, time: 0 }, { value: 0, time: 1 }] } }
-            },
-            {
-                type: 'scale',
-                config: { scale: { list: [{ value: 0.4, time: 0 }, { value: 0.1, time: 1 }] } }
-            },
-            {
-                type: 'moveSpeed',
-                config: { speed: { list: [{ value: 100, time: 0 }, { value: 20, time: 1 }] } }
-            },
-            {
-                type: 'rotation',
-                config: { minStart: 0, maxStart: 360 }
-            },
-        ]
+        speed: 100,
+        scaleStart: 0.4,
+        scaleEnd: 0.1,
     },
 
     /** Upward burst for generic item pickup */
@@ -181,24 +121,9 @@ export const EMITTER_CONFIGS = {
         emitterLifetime: 0.2,
         maxParticles: 15,
         addAtBack: false,
-        behaviors: [
-            {
-                type: 'alpha',
-                config: { alpha: { list: [{ value: 1, time: 0 }, { value: 0, time: 1 }] } }
-            },
-            {
-                type: 'scale',
-                config: { scale: { list: [{ value: 0.4, time: 0 }, { value: 0.1, time: 1 }] } }
-            },
-            {
-                type: 'moveSpeed',
-                config: { speed: { list: [{ value: 100, time: 0 }, { value: 20, time: 1 }] } }
-            },
-            {
-                type: 'rotation',
-                config: { minStart: 250, maxStart: 290 }
-            },
-        ]
+        speed: 100,
+        scaleStart: 0.4,
+        scaleEnd: 0.1,
     },
 
     /** Brief shimmer for door unlock */
@@ -208,29 +133,19 @@ export const EMITTER_CONFIGS = {
         emitterLifetime: 0.3,
         maxParticles: 10,
         addAtBack: false,
-        behaviors: [
-            {
-                type: 'alpha',
-                config: { alpha: { list: [{ value: 0.6, time: 0 }, { value: 0, time: 1 }] } }
-            },
-            {
-                type: 'scale',
-                config: { scale: { list: [{ value: 0.3, time: 0 }, { value: 0.5, time: 1 }] } }
-            },
-            {
-                type: 'moveSpeed',
-                config: { speed: { list: [{ value: 30, time: 0 }, { value: 10, time: 1 }] } }
-            },
-        ]
+        speed: 30,
+        scaleStart: 0.3,
+        scaleEnd: 0.5,
     },
-};
+} satisfies Record<string, EmitterTemplateConfig>;
+
+type EmitterConfigKey = keyof typeof EMITTER_CONFIGS;
 
 /**
- * Creates a simple circle texture for particles.
+ * Creates a small white circle texture for particles.
  * Returns null in non-browser environments (for testing).
  */
 function createParticleTexture(): PIXI.Texture | null {
-    // Check if we're in a browser environment with canvas support
     if (typeof document === 'undefined') {
         return null;
     }
@@ -243,154 +158,40 @@ function createParticleTexture(): PIXI.Texture | null {
         if (!ctx) {
             return null;
         }
-
-        // Draw a simple white circle
         ctx.fillStyle = '#ffffff';
         ctx.beginPath();
         ctx.arc(8, 8, 6, 0, Math.PI * 2);
         ctx.fill();
-
         return PIXI.Texture.from(canvas);
     } catch {
         return null;
     }
 }
 
-/** A pooled emitter ready for reuse */
-interface PoolEntry {
-    emitter: Emitter;
-    inUse: boolean;
+interface Particle {
+    sprite: PIXI.Sprite;
+    vx: number;
+    vy: number;
+    age: number;
+    life: number;
+    scaleStart: number;
+    scaleEnd: number;
 }
 
-type EmitterConfigKey = keyof typeof EMITTER_CONFIGS;
+const MAX_PARTICLES = 400;
 
 /**
- * Object pool for Emitter instances, keyed by config type.
- * Reuses emitter instances instead of creating new ones on every spawn.
- */
-class EmitterPool {
-    private pools: Map<string, PoolEntry[]> = new Map();
-    private container: PIXI.Container;
-    private texture: PIXI.Texture;
-    private readonly poolSize: number;
-
-    constructor(container: PIXI.Container, texture: PIXI.Texture, poolSize: number = 6) {
-        this.container = container;
-        this.texture = texture;
-        this.poolSize = poolSize;
-    }
-
-    /**
-     * Acquire an emitter of the given config type, positioned at (x, y).
-     * Reuses an idle emitter from the pool, or creates one if pool is not full.
-     */
-    acquire(configKey: EmitterConfigKey, x: number, y: number, color: string): Emitter | null {
-        const pool = this.getPool(configKey);
-
-        // Find an idle emitter
-        const entry = pool.find(e => !e.inUse);
-        if (entry) {
-            entry.inUse = true;
-            entry.emitter.updateOwnerPos(x, y);
-            entry.emitter.emit = true;
-            return entry.emitter;
-        }
-
-        // Pool exhausted - create a new one only if under hard cap
-        if (pool.length < this.poolSize * 2) {
-            const emitter = this.createEmitter(configKey, x, y, color);
-            if (emitter) {
-                pool.push({ emitter, inUse: true });
-                return emitter;
-            }
-        }
-
-        return null;
-    }
-
-    /**
-     * Release an emitter back to the pool when it finishes.
-     */
-    release(configKey: string, emitter: Emitter): void {
-        const pool = this.pools.get(configKey);
-        if (!pool) return;
-        const entry = pool.find(e => e.emitter === emitter);
-        if (entry) {
-            entry.inUse = false;
-            emitter.emit = false;
-        }
-    }
-
-    /**
-     * Update all in-use emitters and release finished ones.
-     */
-    update(dt: number): void {
-        for (const [key, pool] of this.pools) {
-            for (const entry of pool) {
-                if (!entry.inUse) continue;
-                entry.emitter.update(dt);
-                if (!entry.emitter.emit && entry.emitter.particleCount === 0) {
-                    this.release(key, entry.emitter);
-                }
-            }
-        }
-    }
-
-    private getPool(configKey: string): PoolEntry[] {
-        if (!this.pools.has(configKey)) {
-            this.pools.set(configKey, []);
-        }
-        return this.pools.get(configKey)!;
-    }
-
-    private createEmitter(configKey: EmitterConfigKey, x: number, y: number, color: string): Emitter | null {
-        try {
-            const baseConfig = EMITTER_CONFIGS[configKey];
-            const colorBehavior = {
-                type: 'color',
-                config: {
-                    color: {
-                        list: [
-                            { value: color, time: 0 },
-                            { value: color, time: 1 }
-                        ]
-                    }
-                }
-            };
-            const configWithColor = {
-                ...baseConfig,
-                behaviors: [...baseConfig.behaviors, colorBehavior],
-                pos: { x, y },
-            };
-            const emitterConfig = upgradeConfig(configWithColor, [this.texture]);
-            const emitter = new Emitter(this.container as any, emitterConfig);
-            emitter.emit = true;
-            return emitter;
-        } catch (error) {
-            console.warn('Failed to create pooled emitter:', error);
-            return null;
-        }
-    }
-}
-
-/**
- * Manages particle effects for the game.
- * Uses an object pool to reuse emitter instances and reduce GC pressure.
+ * Lightweight sprite-based particle manager for PixiJS v8.
  */
 export class ParticleManager {
     private container: PIXI.Container;
     private particleTexture: PIXI.Texture | null;
-    private pool: EmitterPool | null = null;
-
-    // Legacy emitters for non-pooled effects (backward compat)
-    private legacyEmitters: Emitter[] = [];
+    private active: Particle[] = [];
+    private pool: PIXI.Sprite[] = [];
 
     constructor(container: PIXI.Container) {
         this.container = container;
         this.particleTexture = createParticleTexture();
-        if (this.particleTexture) {
-            this.pool = new EmitterPool(container, this.particleTexture);
-        }
     }
 
     /**
@@ -398,7 +199,7 @@ export class ParticleManager {
      */
     spawnTrail(x: number, y: number, entityType: string): void {
         const color = getParticleColor(entityType);
-        this.spawnEmitter(x, y, EMITTER_CONFIGS.trail, color);
+        this.burst(x, y, EMITTER_CONFIGS.trail, color, 1);
     }
 
     /**
@@ -406,8 +207,7 @@ export class ParticleManager {
      */
     spawnExplosion(x: number, y: number, entityType: string): void {
         const color = getParticleColor(entityType);
-        this.pool?.acquire('explosion', x, y, color)
-            ?? this.spawnEmitter(x, y, EMITTER_CONFIGS.explosion, color);
+        this.burst(x, y, EMITTER_CONFIGS.explosion, color, 24);
     }
 
     /**
@@ -415,91 +215,108 @@ export class ParticleManager {
      */
     spawnHitSpark(x: number, y: number, entityType: string): void {
         const color = getParticleColor(entityType);
-        this.pool?.acquire('hitSpark', x, y, color)
-            ?? this.spawnEmitter(x, y, EMITTER_CONFIGS.hitSpark, color);
+        this.burst(x, y, EMITTER_CONFIGS.hitSpark, color, 8);
     }
 
     /**
      * Spawn heart pickup effect (pink/red upward burst).
      */
     spawnHeartPickup(x: number, y: number): void {
-        this.pool?.acquire('heartPickup', x, y, PARTICLE_COLORS.heart)
-            ?? this.spawnEmitter(x, y, EMITTER_CONFIGS.heartPickup, PARTICLE_COLORS.heart);
+        this.burst(x, y, EMITTER_CONFIGS.heartPickup, PARTICLE_COLORS.heart, 14);
     }
 
     /**
      * Spawn coin pickup effect (gold sparkle).
      */
     spawnCoinPickup(x: number, y: number): void {
-        this.pool?.acquire('coinPickup', x, y, PARTICLE_COLORS.coin)
-            ?? this.spawnEmitter(x, y, EMITTER_CONFIGS.coinPickup, PARTICLE_COLORS.coin);
+        this.burst(x, y, EMITTER_CONFIGS.coinPickup, PARTICLE_COLORS.coin, 10);
     }
 
     /**
      * Spawn sparkle particles on generic item pickup.
      */
     spawnSparkle(x: number, y: number): void {
-        this.pool?.acquire('sparkle', x, y, PARTICLE_COLORS.item)
-            ?? this.spawnEmitter(x, y, EMITTER_CONFIGS.sparkle, PARTICLE_COLORS.item);
+        this.burst(x, y, EMITTER_CONFIGS.sparkle, PARTICLE_COLORS.item, 12);
     }
 
     /**
      * Spawn shimmer particles on door unlock.
      */
     spawnShimmer(x: number, y: number): void {
-        this.pool?.acquire('shimmer', x, y, PARTICLE_COLORS.door)
-            ?? this.spawnEmitter(x, y, EMITTER_CONFIGS.shimmer, PARTICLE_COLORS.door);
+        this.burst(x, y, EMITTER_CONFIGS.shimmer, PARTICLE_COLORS.door, 8);
     }
 
     /**
-     * Update all active emitters.
+     * Update all active particles.
      */
     update(dt: number): void {
-        // Update pooled emitters
-        this.pool?.update(dt);
-
-        // Update legacy emitters (trail)
-        for (let i = this.legacyEmitters.length - 1; i >= 0; i--) {
-            const emitter = this.legacyEmitters[i];
-            emitter.update(dt);
-            if (!emitter.emit && emitter.particleCount === 0) {
-                emitter.destroy();
-                this.legacyEmitters.splice(i, 1);
+        const damping = Math.max(0, 1 - 2 * dt);
+        for (let i = this.active.length - 1; i >= 0; i--) {
+            const p = this.active[i];
+            p.age += dt;
+            if (p.age >= p.life) {
+                this.release(p.sprite);
+                this.active.splice(i, 1);
+                continue;
             }
+            const t = p.age / p.life;
+            p.sprite.x += p.vx * dt;
+            p.sprite.y += p.vy * dt;
+            p.vx *= damping;
+            p.vy *= damping;
+            p.sprite.alpha = 1 - t;
+            const scale = p.scaleStart + (p.scaleEnd - p.scaleStart) * t;
+            p.sprite.scale.set(scale);
         }
     }
 
-    private spawnEmitter(x: number, y: number, config: typeof EMITTER_CONFIGS.trail, color: string): void {
-        // Skip if no texture available (e.g., in test environment)
-        if (!this.particleTexture) {
-            return;
+    private burst(x: number, y: number, config: EmitterTemplateConfig, color: string, count: number): void {
+        if (!this.particleTexture) return;
+        const n = Math.min(count, config.maxParticles);
+        for (let i = 0; i < n; i++) {
+            if (this.active.length >= MAX_PARTICLES) {
+                const oldest = this.active.shift();
+                if (oldest) this.release(oldest.sprite);
+            }
+            const sprite = this.acquire();
+            if (!sprite) return;
+
+            const angle = Math.random() * Math.PI * 2;
+            const speed = config.speed * (0.4 + Math.random() * 0.8);
+            const life = config.lifetime.min + Math.random() * (config.lifetime.max - config.lifetime.min);
+
+            sprite.x = x;
+            sprite.y = y;
+            sprite.rotation = angle;
+            sprite.alpha = 1;
+            sprite.tint = color;
+            sprite.scale.set(config.scaleStart);
+            sprite.visible = true;
+
+            this.active.push({
+                sprite,
+                vx: Math.cos(angle) * speed,
+                vy: Math.sin(angle) * speed,
+                age: 0,
+                life,
+                scaleStart: config.scaleStart,
+                scaleEnd: config.scaleEnd,
+            });
         }
+    }
 
-        try {
-            const colorBehavior = {
-                type: 'color',
-                config: {
-                    color: {
-                        list: [
-                            { value: color, time: 0 },
-                            { value: color, time: 1 }
-                        ]
-                    }
-                }
-            };
+    private acquire(): PIXI.Sprite | null {
+        if (!this.particleTexture) return null;
+        const pooled = this.pool.pop();
+        if (pooled) return pooled;
+        const sprite = new PIXI.Sprite(this.particleTexture);
+        sprite.anchor.set(0.5);
+        this.container.addChild(sprite);
+        return sprite;
+    }
 
-            const configWithColor = {
-                ...config,
-                behaviors: [...config.behaviors, colorBehavior],
-                pos: { x, y },
-            };
-
-            const emitterConfig = upgradeConfig(configWithColor, [this.particleTexture]);
-            const emitter = new Emitter(this.container as any, emitterConfig);
-            emitter.emit = true;
-            this.legacyEmitters.push(emitter);
-        } catch (error) {
-            console.warn('Failed to spawn particle emitter:', error);
-        }
+    private release(sprite: PIXI.Sprite): void {
+        sprite.visible = false;
+        this.pool.push(sprite);
     }
 }

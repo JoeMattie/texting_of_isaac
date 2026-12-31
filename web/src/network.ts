@@ -120,9 +120,14 @@ export class NetworkClient {
         this.sessionId = sessionId;
 
         // Create WebSocket connection
-        this.ws = new WebSocket(this.url);
+        const ws = new WebSocket(this.url);
+        this.ws = ws;
 
-        this.ws.onopen = () => {
+        // Ignore events from sockets that have since been replaced/closed intentionally.
+        const isCurrentSocket = () => this.ws === ws;
+
+        ws.onopen = () => {
+            if (!isCurrentSocket()) return;
             this.reconnectAttempts = 0;
 
             // Send connect message
@@ -134,7 +139,8 @@ export class NetworkClient {
             this.send(connectMessage);
         };
 
-        this.ws.onmessage = (event) => {
+        ws.onmessage = (event) => {
+            if (!isCurrentSocket()) return;
             try {
                 const data = JSON.parse(event.data);
                 this.handleMessage(data);
@@ -143,11 +149,14 @@ export class NetworkClient {
             }
         };
 
-        this.ws.onerror = (error) => {
+        ws.onerror = (error) => {
+            if (!isCurrentSocket()) return;
             this.handlers.onError?.('Connection error');
         };
 
-        this.ws.onclose = () => {
+        ws.onclose = () => {
+            if (!isCurrentSocket()) return;
+            this.ws = null;
             this.handlers.onDisconnect?.();
             this.attemptReconnect();
         };
@@ -277,10 +286,11 @@ export class NetworkClient {
             this.reconnectTimeoutId = null;
         }
 
-        // Close WebSocket connection
+        // Close WebSocket connection (null first so onclose is ignored)
         if (this.ws) {
-            this.ws.close();
+            const ws = this.ws;
             this.ws = null;
+            ws.close();
         }
 
         // Reset reconnection counter

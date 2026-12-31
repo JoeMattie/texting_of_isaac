@@ -32,7 +32,7 @@ You'll need **two terminal windows** - one for the backend server, one for the f
 
 ```bash
 # From project root
-uv run python -m src.web.server
+uv run python -m src.web
 ```
 
 Expected output:

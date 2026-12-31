@@ -6,10 +6,11 @@ which can be sent to a web frontend for rendering with sprites.
 import json
 import esper
 from src.components.core import Position, Sprite, Health, Velocity
-from src.components.game import Player, Enemy, CollectedItems
-from src.components.dungeon import Currency
-from src.components.dungeon import Door
-from src.components.combat import Collider
+from src.components.game import Player, Enemy, Item, CollectedItems
+from src.components.dungeon import Currency, Door, Bomb
+from src.components.currency import Coin, HeartPickup, BombPickup
+from src.components.boss import Boss, Trapdoor
+from src.components.combat import Collider, Projectile
 from src.config import Config
 
 
@@ -45,8 +46,15 @@ def export_game_state(world_name: str = "main") -> dict:
         }
     }
 
-    # Export all entities with their components
-    for ent in esper._entities:
+    # Export all renderable entities with their components
+    for ent in list(esper._entities):
+        # Skip non-visual entities (e.g. minimap marker)
+        if not (
+            esper.has_component(ent, Position)
+            or esper.has_component(ent, Sprite)
+            or esper.has_component(ent, Player)
+        ):
+            continue
         entity_data = {
             "id": ent,
             "type": _get_entity_type(ent),
@@ -92,6 +100,14 @@ def export_game_state(world_name: str = "main") -> dict:
                 "radius": collider.radius
             }
 
+        # Boss-specific data
+        if esper.has_component(ent, Boss):
+            boss = esper.component_for_entity(ent, Boss)
+            entity_data["components"]["boss"] = {
+                "boss_type": boss.boss_type,
+                "current_phase": boss.current_phase
+            }
+
         # Door-specific data
         if esper.has_component(ent, Door):
             door = esper.component_for_entity(ent, Door)
@@ -100,7 +116,12 @@ def export_game_state(world_name: str = "main") -> dict:
                 "locked": door.locked,
                 "leads_to": door.leads_to
             }
-            state["room"]["doors"].append(entity_data)
+            door_entry = {
+                "id": entity_data["id"],
+                "type": f"door_{door.direction}",
+                "components": dict(entity_data["components"])
+            }
+            state["room"]["doors"].append(door_entry)
 
         # Player-specific data
         if esper.has_component(ent, Player):
@@ -123,7 +144,7 @@ def export_game_state(world_name: str = "main") -> dict:
 
             if esper.has_component(ent, CollectedItems):
                 items = esper.component_for_entity(ent, CollectedItems)
-                state["ui"]["items"] = items.items.copy()
+                state["ui"]["items"] = [item.name for item in items.items]
 
         state["entities"].append(entity_data)
 
@@ -136,19 +157,45 @@ def _get_entity_type(entity_id: int) -> str:
         return "player"
     elif esper.has_component(entity_id, Enemy):
         enemy = esper.component_for_entity(entity_id, Enemy)
-        return f"enemy_{enemy.enemy_type}"
+        return f"enemy_{enemy.type}"
+    elif esper.has_component(entity_id, Boss):
+        boss = esper.component_for_entity(entity_id, Boss)
+        suffix = boss.boss_type.split("_", 1)[-1].capitalize()
+        return f"boss_{suffix}"
     elif esper.has_component(entity_id, Door):
         return "door"
+    elif esper.has_component(entity_id, Trapdoor):
+        return "trapdoor"
+    elif esper.has_component(entity_id, Item):
+        return "item"
+    elif esper.has_component(entity_id, Coin):
+        return "coin"
+    elif esper.has_component(entity_id, HeartPickup):
+        return "heart"
+    elif esper.has_component(entity_id, BombPickup) or esper.has_component(entity_id, Bomb):
+        return "bomb"
+    elif esper.has_component(entity_id, Projectile):
+        projectile = esper.component_for_entity(entity_id, Projectile)
+        owner = projectile.owner
+        if esper.entity_exists(owner) and esper.has_component(owner, Player):
+            return "projectile"
+        return "enemy_projectile"
     else:
         # Check sprite for item/projectile detection
         if esper.has_component(entity_id, Sprite):
             sprite = esper.component_for_entity(entity_id, Sprite)
-            if sprite.char == '$':
+            if sprite.char == '.':
+                return "projectile"
+            elif sprite.char == '*':
+                return "enemy_projectile"
+            elif sprite.char == '$':
                 return "coin"
             elif sprite.char == '♥':
                 return "heart"
             elif sprite.char == 'B':
                 return "bomb"
+            elif sprite.char == '▼':
+                return "trapdoor"
             elif sprite.char in ['•', '○', '●']:
                 return "projectile"
         return "unknown"

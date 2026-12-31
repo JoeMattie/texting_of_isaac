@@ -32,6 +32,10 @@ async function main() {
     const container = document.getElementById('app');
     if (container) {
         container.appendChild(app.canvas);
+        // Fit the 3:1 playfield to any viewport without cropping.
+        app.canvas.style.width = '100%';
+        app.canvas.style.height = '100%';
+        app.canvas.style.objectFit = 'contain';
     }
 
     // Initialize sprite manager and load sprites
@@ -92,13 +96,25 @@ async function main() {
     let currentSessionId: string = '';
     let gameStartTime: number = Date.now();
 
+    // Track held keys so input is sent once per press and released reliably
+    const heldKeys = new Set<string>();
+    let inputEnabled = false;
+
     // Connect to game server
     const wsUrl = import.meta.env.VITE_WS_URL || 'ws://localhost:8765';
     let networkClient: NetworkClient;
 
+    const releaseHeldKeys = () => {
+        for (const key of heldKeys) {
+            networkClient.sendInput(key, 'release');
+        }
+        heldKeys.clear();
+    };
+
     // Initialize UI manager with callbacks
     const uiManager = new UIManager(document.body, {
         onPlay: () => {
+            inputEnabled = true;
             networkClient.connect('player');
             uiManager.showGame(false);
             gameOverlay.hide();
@@ -107,6 +123,7 @@ async function main() {
             networkClient.fetchSessionList();
         },
         onJoinSession: (sessionId: string) => {
+            inputEnabled = false;
             networkClient.connect('spectator', sessionId);
             uiManager.showGame(true);
             gameOverlay.hide();
@@ -116,11 +133,15 @@ async function main() {
     // Initialize game overlay for death/victory screens
     const gameOverlay = new GameOverlay(document.body, {
         onRestart: () => {
+            releaseHeldKeys();
+            inputEnabled = true;
             networkClient.disconnect();
             networkClient.connect('player');
             gameOverlay.hide();
         },
         onMainMenu: () => {
+            releaseHeldKeys();
+            inputEnabled = false;
             networkClient.disconnect();
             uiManager.showLandingPage();
             gameOverlay.hide();
@@ -136,6 +157,16 @@ async function main() {
             console.log('Session established:', info);
             currentSessionId = info.sessionId;
             gameStartTime = Date.now();
+            inputEnabled = info.role === 'player';
+
+            // New session (e.g. restart): discard stale state so change detection
+            // and room transition detection don't fire against the old game.
+            releaseHeldKeys();
+            previousState = null;
+            previousRoomPosition = null;
+            interpolationManager.clear();
+            renderer.clear();
+
             uiManager.updateSessionInfo(info);
             uiManager.showGame(info.role === 'spectator');
         },
@@ -233,6 +264,8 @@ async function main() {
         },
         onDisconnect: () => {
             console.log('Disconnected from server');
+            releaseHeldKeys();
+            inputEnabled = false;
             uiManager.showDisconnected();
         },
         onError: (error) => {
@@ -241,9 +274,14 @@ async function main() {
         }
     });
 
+    // Throttle projectile trail particles per entity
+    const lastTrailAt = new Map<number, number>();
+    let trailClock = 0;
+
     // Animation and interpolation update loop
     app.ticker.add((ticker) => {
         const dt = ticker.deltaMS / 1000;
+        trailClock += dt;
         animationManager.update(dt);
         interpolationManager.update(dt);
         particleManager.update(dt);
@@ -272,10 +310,19 @@ async function main() {
         if (previousState && !transitionManager.isTransitioning()) {
             for (const entity of previousState.entities) {
                 if (entity.type === 'projectile' || entity.type === 'enemy_projectile') {
-                    const pos = interpolationManager.getPosition(entity.id);
-                    if (pos) {
-                        particleManager.spawnTrail(pos.currentX, pos.currentY, entity.type);
+                    const last = lastTrailAt.get(entity.id) ?? -Infinity;
+                    if (trailClock - last >= 0.06) {
+                        const pos = interpolationManager.getPosition(entity.id);
+                        if (pos) {
+                            particleManager.spawnTrail(pos.currentX, pos.currentY, entity.type);
+                            lastTrailAt.set(entity.id, trailClock);
+                        }
                     }
+                }
+            }
+            if (lastTrailAt.size > 100) {
+                for (const [id, t] of lastTrailAt) {
+                    if (trailClock - t > 2) lastTrailAt.delete(id);
                 }
             }
         }
@@ -285,18 +332,39 @@ async function main() {
     const gameKeys = new Set(['w', 'a', 's', 'd', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' ', 'e']);
 
     window.addEventListener('keydown', (e) => {
-        if (gameKeys.has(e.key)) {
-            e.preventDefault();
+        if (!gameKeys.has(e.key)) return;
+        e.preventDefault();
+        // Ignore auto-repeat and duplicate presses: server tracks held keys.
+        if (e.repeat || heldKeys.has(e.key)) return;
+        heldKeys.add(e.key);
+        if (inputEnabled) {
             networkClient.sendInput(e.key, 'press');
         }
     });
 
     window.addEventListener('keyup', (e) => {
-        if (gameKeys.has(e.key)) {
-            e.preventDefault();
+        if (!gameKeys.has(e.key)) return;
+        e.preventDefault();
+        if (!heldKeys.delete(e.key)) return;
+        if (inputEnabled) {
             networkClient.sendInput(e.key, 'release');
         }
     });
+
+    // Focus loss never delivers keyup; release everything to avoid stuck movement.
+    window.addEventListener('blur', () => {
+        releaseHeldKeys();
+    });
+}
+
+/** True for regular enemies and bosses (both use enemy_/boss_ prefixes). */
+function isEnemyLike(entityType: string): boolean {
+    return entityType.startsWith('enemy_') || entityType.startsWith('boss_');
+}
+
+/** True for boss entity types (boss_A, boss_B, boss_C). */
+function isBossType(entityType: string): boolean {
+    return entityType.startsWith('boss_');
 }
 
 /**
@@ -337,9 +405,9 @@ function detectStateChanges(
         animationManager.triggerPulse(curr.player.id);
     }
 
-    // Detect enemy hits
+    // Detect enemy and boss hits
     for (const currEntity of curr.entities) {
-        if (currEntity.type.startsWith('enemy_')) {
+        if (isEnemyLike(currEntity.type)) {
             const prevEntity = prev.entities.find(e => e.id === currEntity.id);
             if (prevEntity) {
                 const prevHealth = prevEntity.components.health?.current;
@@ -348,11 +416,11 @@ function detectStateChanges(
                     const damageTaken = prevHealth - currHealth;
                     animationManager.triggerFlash(currEntity.id);
 
-                    // Heavy shake for tank (boss-tier), light for others
-                    const isTank = currEntity.type === 'enemy_tank';
+                    // Heavy shake for bosses/tanks, light for others
+                    const isHeavy = isBossType(currEntity.type) || currEntity.type === 'enemy_tank';
                     transitionManager.startShake(
-                        isTank ? SHAKE_CONFIG.heavy.intensity : SHAKE_CONFIG.light.intensity,
-                        isTank ? SHAKE_CONFIG.heavy.duration  : SHAKE_CONFIG.light.duration,
+                        isHeavy ? SHAKE_CONFIG.heavy.intensity : SHAKE_CONFIG.light.intensity,
+                        isHeavy ? SHAKE_CONFIG.heavy.duration  : SHAKE_CONFIG.light.duration,
                     );
 
                     const enemyPos = interpolationManager.getPosition(currEntity.id);
@@ -366,13 +434,13 @@ function detectStateChanges(
     }
 
     // Detect room cleared (doors unlock)
-    const prevEnemies = prev.entities.filter(e => e.type.startsWith('enemy_')).length;
-    const currEnemies = curr.entities.filter(e => e.type.startsWith('enemy_')).length;
+    const prevEnemies = prev.entities.filter(e => isEnemyLike(e.type)).length;
+    const currEnemies = curr.entities.filter(e => isEnemyLike(e.type)).length;
 
     if (prevEnemies > 0 && currEnemies === 0) {
         // Room just cleared – shimmer all doors
         for (const entity of curr.entities) {
-            if (entity.type === 'door') {
+            if (entity.type === 'door' || entity.type.startsWith('door_')) {
                 const pos = interpolationManager.getPosition(entity.id);
                 if (pos) {
                     particleManager.spawnShimmer(pos.currentX, pos.currentY);
@@ -387,8 +455,8 @@ function detectStateChanges(
         if (!currIds.has(prevEntity.id)) {
             const pos = interpolationManager.getPosition(prevEntity.id);
 
-            // Enemy death = explosion burst
-            if (prevEntity.type.startsWith('enemy_') && pos) {
+            // Enemy or boss death = explosion burst
+            if (isEnemyLike(prevEntity.type) && pos) {
                 particleManager.spawnExplosion(pos.currentX, pos.currentY, prevEntity.type);
             }
 

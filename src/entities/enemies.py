@@ -18,8 +18,8 @@ ENEMY_DATA = {
         "speed": 1.5,
         "sprite": ("S", "magenta"),
         "patterns": {
-            "aimed": {"count": 1, "spread": 0, "speed": 5.0, "cooldown": 2.0},
-            "spread": {"count": 3, "spread": 30, "speed": 4.5, "cooldown": 2.5}
+            "aimed": {"count": 1, "spread": 0, "speed": 4.5, "cooldown": 2.6},
+            "spread": {"count": 3, "spread": 30, "speed": 4.0, "cooldown": 3.2}
         }
     },
     "orbiter": {
@@ -27,8 +27,8 @@ ENEMY_DATA = {
         "speed": 4.0,
         "sprite": ("O", "yellow"),
         "patterns": {
-            "aimed": {"count": 1, "spread": 0, "speed": 6.0, "cooldown": 1.5},
-            "ring": {"count": 8, "spread": 360, "speed": 4.0, "cooldown": 3.0}
+            "aimed": {"count": 1, "spread": 0, "speed": 5.0, "cooldown": 2.0},
+            "ring": {"count": 8, "spread": 360, "speed": 3.5, "cooldown": 4.2}
         }
     },
     "turret": {
@@ -36,8 +36,8 @@ ENEMY_DATA = {
         "speed": 0.0,
         "sprite": ("T", "red"),
         "patterns": {
-            "spray": {"count": 5, "spread": 90, "speed": 5.0, "cooldown": 2.5},
-            "cross": {"count": 4, "spread": 360, "speed": 5.5, "cooldown": 3.0}
+            "spray": {"count": 4, "spread": 80, "speed": 4.2, "cooldown": 3.0},
+            "cross": {"count": 4, "spread": 360, "speed": 4.5, "cooldown": 4.0}
         }
     },
     "tank": {
@@ -45,7 +45,31 @@ ENEMY_DATA = {
         "speed": 2.0,
         "sprite": ("E", "bright_red"),
         "patterns": {
-            "shockwave": {"count": 6, "spread": 360, "speed": 3.5, "cooldown": 4.0}
+            "shockwave": {"count": 6, "spread": 360, "speed": 3.0, "cooldown": 5.0}
+        }
+    },
+    "glutton": {
+        "hp": 18,
+        "speed": 1.5,
+        "sprite": ("G", "green"),
+        "patterns": {}
+    },
+    "hoarder": {
+        "hp": 14,
+        "speed": 1.5,
+        "sprite": ("H", "magenta"),
+        "patterns": {
+            "aimed": {"count": 1, "spread": 0, "speed": 4.5, "cooldown": 2.5},
+            "spread": {"count": 3, "spread": 30, "speed": 4.0, "cooldown": 3.2}
+        }
+    },
+    "sentinel": {
+        "hp": 15,
+        "speed": 3.0,
+        "sprite": ("N", "yellow"),
+        "patterns": {
+            "aimed": {"count": 1, "spread": 0, "speed": 5.0, "cooldown": 2.0},
+            "ring": {"count": 6, "spread": 360, "speed": 3.5, "cooldown": 4.2}
         }
     }
 }

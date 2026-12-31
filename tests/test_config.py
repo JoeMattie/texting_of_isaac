@@ -384,4 +384,4 @@ def test_floor_config_constants():
     assert Config.FLOOR_HP_MULTIPLIERS[1] == 1.0
     assert Config.FLOOR_HP_MULTIPLIERS[2] == 1.3
     assert Config.FLOOR_DAMAGE_MULTIPLIERS[1] == 1.0
-    assert Config.FLOOR_ENEMY_COUNT_RANGES[1] == (3, 5)
+    assert Config.FLOOR_ENEMY_COUNT_RANGES[1] == (1, 2)

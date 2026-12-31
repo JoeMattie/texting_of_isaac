@@ -5,6 +5,8 @@ from src.components.core import Position, Health, Velocity
 from src.components.combat import Collider, Projectile
 from src.components.dungeon import Door
 from src.components.game import Enemy, Player
+from src.components.boss import Boss
+from src.components.game import Invincible
 from src.game.dungeon import RoomType
 
 
@@ -37,6 +39,9 @@ class CollisionSystem(esper.Processor):
                 if self._check_collision(e1, e2, esper.current_world):
                     self._handle_collision(e1, e2)
 
+        # Centralize death handling for enemies and bosses
+        self._handle_deaths()
+
         # Player-door collision for room transitions (only if room_manager available)
         if self.room_manager:
             transition_triggered = False
@@ -56,6 +61,72 @@ class CollisionSystem(esper.Processor):
                         break
                 if transition_triggered:
                     break
+
+    def _is_friendly_projectile(self, proj: Projectile) -> bool:
+        """Return True if projectile belongs to the player (or has no owner)."""
+        if not esper.entity_exists(proj.owner):
+            return True
+        return esper.has_component(proj.owner, Player)
+
+    def _is_hostile_projectile(self, proj: Projectile) -> bool:
+        """Return True if projectile belongs to an enemy or boss."""
+        if not esper.entity_exists(proj.owner):
+            return False
+        return (esper.has_component(proj.owner, Enemy) or
+                esper.has_component(proj.owner, Boss))
+
+    def _handle_deaths(self):
+        """Kill enemies/bosses at or below zero HP and handle room clearing."""
+        import random
+        from src.config import Config
+
+        # Handle enemy deaths
+        enemies_to_kill = []
+        for enemy_ent, (enemy, health) in esper.get_components(Enemy, Health):
+            if health.current <= 0:
+                enemies_to_kill.append(enemy_ent)
+
+        for enemy_ent in enemies_to_kill:
+            if not esper.entity_exists(enemy_ent):
+                continue
+            pos = esper.component_for_entity(enemy_ent, Position)
+
+            # Roll for item drop
+            if random.random() < Config.ITEM_DROP_CHANCE:
+                from src.entities.items import spawn_random_item
+                spawn_random_item(esper._current_world, pos.x, pos.y)
+
+            # Roll for coin drop (independent of item drop)
+            if random.random() < Config.ENEMY_COIN_DROP_CHANCE:
+                num_coins = random.randint(1, 2)
+                from src.entities.currency import spawn_coin
+                for _ in range(num_coins):
+                    spawn_coin(esper._current_world, pos.x, pos.y)
+
+            esper.delete_entity(enemy_ent)
+
+        # Handle boss deaths
+        bosses_to_kill = []
+        for boss_ent, (boss, health) in esper.get_components(Boss, Health):
+            if health.current <= 0:
+                bosses_to_kill.append(boss_ent)
+
+        for boss_ent in bosses_to_kill:
+            if not esper.entity_exists(boss_ent):
+                continue
+            esper.delete_entity(boss_ent)
+            if (self.room_manager and
+                    self.room_manager.current_room.room_type == RoomType.BOSS and
+                    not self.room_manager.current_room.cleared):
+                self.room_manager.on_room_cleared()
+
+        # Check combat/miniboss room clear when no enemies remain
+        if (self.room_manager and
+                self.room_manager.current_room.room_type in (RoomType.COMBAT, RoomType.MINIBOSS) and
+                not self.room_manager.current_room.cleared):
+            alive_enemies = [e for e, _ in esper.get_components(Enemy) if esper.entity_exists(e)]
+            if not alive_enemies:
+                self.room_manager.on_room_cleared()
 
     def _check_collision(self, e1: int, e2: int, world_name: str) -> bool:
         """Check if two entities collide.
@@ -86,28 +157,29 @@ class CollisionSystem(esper.Processor):
         Args:
             e1, e2: Entity IDs that collided
         """
-        # Projectile hitting enemy
-        if esper.has_component(e1, Projectile) and esper.has_component(e2, Enemy):
+        # Projectile hitting enemy or boss
+        e1_is_proj = esper.has_component(e1, Projectile)
+        e2_is_proj = esper.has_component(e2, Projectile)
+        e1_is_target = esper.has_component(e1, Enemy) or esper.has_component(e1, Boss)
+        e2_is_target = esper.has_component(e2, Enemy) or esper.has_component(e2, Boss)
+
+        if e1_is_proj and e2_is_target:
             proj = esper.component_for_entity(e1, Projectile)
-            # Only if projectile is from player (or owner doesn't exist - legacy behavior)
-            if not esper.entity_exists(proj.owner) or esper.has_component(proj.owner, Player):
+            if self._is_friendly_projectile(proj):
                 self._projectile_hit_enemy(e1, e2)
-        elif esper.has_component(e2, Projectile) and esper.has_component(e1, Enemy):
+        elif e2_is_proj and e1_is_target:
             proj = esper.component_for_entity(e2, Projectile)
-            # Only if projectile is from player (or owner doesn't exist - legacy behavior)
-            if not esper.entity_exists(proj.owner) or esper.has_component(proj.owner, Player):
+            if self._is_friendly_projectile(proj):
                 self._projectile_hit_enemy(e2, e1)
 
         # Projectile hitting player
-        if esper.has_component(e1, Projectile) and esper.has_component(e2, Player):
+        if e1_is_proj and esper.has_component(e2, Player):
             proj = esper.component_for_entity(e1, Projectile)
-            # Only if projectile is from enemy
-            if esper.entity_exists(proj.owner) and esper.has_component(proj.owner, Enemy):
+            if self._is_hostile_projectile(proj):
                 self._projectile_hit_player(e1, e2)
-        elif esper.has_component(e2, Projectile) and esper.has_component(e1, Player):
+        elif e2_is_proj and esper.has_component(e1, Player):
             proj = esper.component_for_entity(e2, Projectile)
-            # Only if projectile is from enemy
-            if esper.entity_exists(proj.owner) and esper.has_component(proj.owner, Enemy):
+            if self._is_hostile_projectile(proj):
                 self._projectile_hit_player(e2, e1)
 
         # Enemy touching player (contact damage)
@@ -117,15 +189,19 @@ class CollisionSystem(esper.Processor):
             self._enemy_contact_player(e2, e1)
 
     def _projectile_hit_enemy(self, projectile: int, enemy: int):
-        """Handle projectile hitting enemy.
+        """Handle projectile hitting an enemy or boss.
 
         Args:
             projectile: Projectile entity ID
-            enemy: Enemy entity ID
+            enemy: Enemy/boss entity ID
         """
-        import random
         from src.components.game import Player, CollectedItems
         from src.config import Config
+
+        # Boss invincibility (phase transition) ignores damage and deletes projectile
+        if esper.has_component(enemy, Boss) and esper.has_component(enemy, Invincible):
+            esper.delete_entity(projectile)
+            return
 
         proj = esper.component_for_entity(projectile, Projectile)
         health = esper.component_for_entity(enemy, Health)
@@ -165,33 +241,6 @@ class CollisionSystem(esper.Processor):
         # Remove projectile (unless piercing)
         if not has_piercing:
             esper.delete_entity(projectile)
-
-        # Check for enemy death
-        if health.current <= 0:
-            pos = esper.component_for_entity(enemy, Position)
-
-            # Roll for item drop
-            if random.random() < Config.ITEM_DROP_CHANCE:
-                from src.entities.items import spawn_random_item
-                spawn_random_item(esper._current_world, pos.x, pos.y)
-
-            # Roll for coin drop (independent of item drop)
-            if random.random() < Config.ENEMY_COIN_DROP_CHANCE:
-                # Drop 1-2 coins
-                num_coins = random.randint(1, 2)
-                from src.entities.currency import spawn_coin
-                for _ in range(num_coins):
-                    spawn_coin(esper._current_world, pos.x, pos.y)
-
-            esper.delete_entity(enemy)
-
-            # Check if this was the last enemy in a combat room
-            if (self.room_manager and
-                    self.room_manager.current_room.room_type == RoomType.COMBAT and
-                    not self.room_manager.current_room.cleared):
-                alive_enemies = [e for e, _ in esper.get_components(Enemy) if esper.entity_exists(e)]
-                if not alive_enemies:
-                    self.room_manager.on_room_cleared()
 
     def _projectile_hit_player(self, projectile: int, player: int):
         """Handle enemy projectile hitting player."""

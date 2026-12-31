@@ -94,14 +94,25 @@ class BossAISystem(esper.Processor):
 
         # Execute pattern when timer reaches 0
         if boss_ai.pattern_timer <= 0:
-            self._execute_pattern(boss, boss_ai, pos)
+            self._execute_pattern(boss_ent, boss, boss_ai, pos)
+            # Cycle to next pattern for the current phase
+            data = BOSS_DATA[boss.boss_type]
+            patterns = (data["phase_2_patterns"] if boss.current_phase == 2
+                        else data["patterns"])
+            if patterns:
+                try:
+                    idx = patterns.index(boss_ai.pattern_name)
+                except ValueError:
+                    idx = -1
+                boss_ai.pattern_name = patterns[(idx + 1) % len(patterns)]
             # Reset timer to cooldown
             boss_ai.pattern_timer = boss_ai.pattern_cooldown
 
-    def _execute_pattern(self, boss: Boss, boss_ai: BossAI, pos: Position):
+    def _execute_pattern(self, boss_ent: int, boss: Boss, boss_ai: BossAI, pos: Position):
         """Execute boss attack pattern.
 
         Args:
+            boss_ent: Boss entity ID
             boss: Boss component
             boss_ai: BossAI component
             pos: Boss position
@@ -125,20 +136,23 @@ class BossAISystem(esper.Processor):
                 proj_data['x'],
                 proj_data['y'],
                 proj_data['vx'],
-                proj_data['vy']
+                proj_data['vy'],
+                boss_ent
             )
 
-    def _create_enemy_projectile(self, x: float, y: float, vx: float, vy: float):
+    def _create_enemy_projectile(self, x: float, y: float, vx: float, vy: float,
+                                 owner: int = -1):
         """Create an enemy projectile entity.
 
         Args:
             x, y: Starting position
             vx, vy: Velocity components
+            owner: Owning boss entity ID
         """
         projectile = esper.create_entity()
         esper.add_component(projectile, Position(x, y))
         esper.add_component(projectile, Velocity(vx, vy))
-        esper.add_component(projectile, Projectile(damage=1.0, owner=-1))
+        esper.add_component(projectile, Projectile(damage=1.0, owner=owner))
         esper.add_component(projectile, Collider(Config.PROJECTILE_HITBOX))
         esper.add_component(projectile, Sprite('*', 'yellow'))
 

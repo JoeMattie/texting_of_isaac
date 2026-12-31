@@ -424,3 +424,110 @@ def test_regular_item_pickup_still_works():
     # Check coins unchanged
     currency = esper.component_for_entity(player, Currency)
     assert currency.coins == 0
+
+
+def test_heart_pickup_heals_player_and_is_removed():
+    """Test HeartPickup heals missing health and is consumed."""
+    from src.components.core import Health
+    from src.entities.currency import spawn_heart
+
+    world_name = "test_heart_pickup"
+    esper.switch_world(world_name)
+
+    player = esper.create_entity()
+    esper.add_component(player, Player())
+    esper.add_component(player, Position(10.0, 10.0))
+    esper.add_component(player, Collider(0.3))
+    esper.add_component(player, Stats(5.0, 1.0, 0.3, 10.0))
+    esper.add_component(player, Health(2, 6))
+
+    heart = spawn_heart(world_name, 10.2, 10.2)
+
+    system = ItemPickupSystem()
+    system.process()
+
+    assert not esper.entity_exists(heart)
+    health = esper.component_for_entity(player, Health)
+    assert health.current == 3
+    assert system.notification == "+1 health"
+
+
+def test_heart_pickup_skipped_at_full_health():
+    """Test HeartPickup remains when player is at full health."""
+    from src.components.core import Health
+    from src.entities.currency import spawn_heart
+
+    world_name = "test_heart_full"
+    esper.switch_world(world_name)
+
+    player = esper.create_entity()
+    esper.add_component(player, Player())
+    esper.add_component(player, Position(10.0, 10.0))
+    esper.add_component(player, Collider(0.3))
+    esper.add_component(player, Stats(5.0, 1.0, 0.3, 10.0))
+    esper.add_component(player, Health(6, 6))
+
+    heart = spawn_heart(world_name, 10.2, 10.2)
+
+    system = ItemPickupSystem()
+    system.process()
+
+    assert esper.entity_exists(heart)
+
+
+def test_dead_cat_sets_hp_to_1_and_clamps_stats():
+    """Test max_hp and set_hp_1 effects set health to 1 and clamp stats."""
+    from src.components.core import Health
+
+    world_name = "test_dead_cat"
+    esper.switch_world(world_name)
+
+    player = esper.create_entity()
+    esper.add_component(player, Player())
+    esper.add_component(player, Position(10.0, 10.0))
+    esper.add_component(player, Collider(0.3))
+    stats = Stats(0.5, 0.5, 0.2, 10.0)
+    esper.add_component(player, stats)
+    esper.add_component(player, Health(6, 6))
+
+    item_ent = esper.create_entity()
+    esper.add_component(item_ent, Item("dead_cat", {"damage": 3.5, "max_hp": -8}, ["set_hp_1"]))
+    esper.add_component(item_ent, Position(10.0, 10.0))
+    esper.add_component(item_ent, Collider(0.4))
+
+    system = ItemPickupSystem()
+    system.process()
+
+    health = esper.component_for_entity(player, Health)
+    assert health.max == 1
+    assert health.current == 1
+    assert stats.damage >= 0
+    assert stats.fire_rate >= 0.1
+    assert stats.speed >= 0.5
+    assert stats.shot_speed >= 1.0
+
+
+def test_stat_modifiers_clamped_to_minimums():
+    """Test negative stat modifiers cannot push stats below minimums."""
+    world_name = "test_stat_clamp"
+    esper.switch_world(world_name)
+
+    player = esper.create_entity()
+    esper.add_component(player, Player())
+    esper.add_component(player, Position(10.0, 10.0))
+    esper.add_component(player, Collider(0.3))
+    stats = Stats(0.5, 0.2, 0.2, 10.0)
+    esper.add_component(player, stats)
+
+    item_ent = esper.create_entity()
+    esper.add_component(item_ent, Item("bad_item", {"damage": -5.0, "fire_rate": -5.0}, []))
+    esper.add_component(item_ent, Position(10.0, 10.0))
+    esper.add_component(item_ent, Collider(0.4))
+
+    system = ItemPickupSystem()
+    system.process()
+
+    assert stats.damage == 0.0
+    assert stats.fire_rate == 0.1
+    assert stats.speed == 0.5
+    assert stats.shot_speed == 10.0

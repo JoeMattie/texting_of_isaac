@@ -14,6 +14,7 @@ export class UIManager {
     private hud: HUD;
     private landingPage: LandingPage;
     private spectatorOverlay: SpectatorOverlay | null = null;
+    private connectionBanner: HTMLElement;
     private container: HTMLElement;
     private isSpectator: boolean = false;
 
@@ -29,6 +30,27 @@ export class UIManager {
             onSpectate: callbacks.onSpectate,
             onJoinSession: callbacks.onJoinSession
         });
+
+        // Lightweight status banner for disconnects/errors, sits above HUD & landing page
+        this.connectionBanner = document.createElement('div');
+        this.connectionBanner.className = 'connection-banner pixel-text pixel-border';
+        this.connectionBanner.setAttribute('role', 'status');
+        this.connectionBanner.style.cssText = `
+            display: none;
+            position: fixed;
+            top: 12px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 300;
+            padding: 8px 16px;
+            background: #400000;
+            color: #ff6666;
+            font-size: 10px;
+            text-align: center;
+            pointer-events: none;
+        `;
+        this.container.appendChild(this.connectionBanner);
+        this.connectionBanner.style.display = 'none';
     }
 
     showLandingPage(): void {
@@ -65,23 +87,31 @@ export class UIManager {
     }
 
     updateSessionInfo(info: SessionInfo): void {
-        // Could display session info somewhere if needed
+        // A new session means we are connected again.
+        this.hideDisconnected();
         console.log('Session info:', info);
     }
 
-    showDisconnected(): void {
-        // Could show a disconnected message
-        console.log('Disconnected');
+    showDisconnected(message: string = 'DISCONNECTED - RECONNECTING...'): void {
+        this.connectionBanner.textContent = message;
+        this.connectionBanner.style.display = 'block';
+    }
+
+    hideDisconnected(): void {
+        this.connectionBanner.style.display = 'none';
     }
 
     showError(error: string): void {
         console.error('UI Error:', error);
+        this.connectionBanner.textContent = `ERROR: ${error}`;
+        this.connectionBanner.style.display = 'block';
     }
 
     destroy(): void {
         this.hud.destroy();
         this.landingPage.destroy();
         this.spectatorOverlay?.destroy();
+        this.connectionBanner.remove();
     }
 }
 

@@ -1,7 +1,7 @@
 // web/src/renderer.ts
 
 import * as PIXI from 'pixi.js';
-import { SpriteManager, EntityType } from './sprites';
+import { SpriteManager, EntityType, resolveEntityType } from './sprites';
 import { LevelSpriteManager, LevelSpriteKey } from './levelSprites';
 import { GameState } from './network';
 
@@ -93,6 +93,38 @@ function doorTileKey(dir: DoorDir, locked: boolean): LevelSpriteKey {
     return base as LevelSpriteKey;
 }
 
+/** A room door entry as exported by the server. */
+interface RoomDoor {
+    id: number;
+    type: string;
+    components?: Record<string, any>;
+}
+
+/** Resolve a door's direction from its type ('door_north') or components.door.direction. */
+function resolveDoorDirection(door: RoomDoor): DoorDir | null {
+    const typeMatch = /door_(north|south|east|west)/.exec(door.type ?? '');
+    if (typeMatch) return typeMatch[1] as DoorDir;
+
+    const direction = door.components?.door?.direction ?? door.components?.direction;
+    if (direction === 'north' || direction === 'south' || direction === 'east' || direction === 'west') {
+        return direction;
+    }
+    return null;
+}
+
+/** Resolve whether a door is locked from components.door.locked or legacy components.locked. */
+function resolveDoorLocked(door: RoomDoor): boolean {
+    const doorComp = door.components?.door;
+    if (typeof doorComp?.locked === 'boolean') return doorComp.locked;
+    if (typeof door.components?.locked === 'boolean') return door.components.locked;
+    return false;
+}
+
+/** Doors are drawn as part of the room background, never as standalone entity sprites. */
+function isDoorEntityType(entityType: string): boolean {
+    return entityType === 'door' || entityType.startsWith('door_');
+}
+
 /** Obstacle entity types → level sprite keys. */
 const OBSTACLE_KEYS: Partial<Record<string, LevelSpriteKey>> = {
     obstacle:       'obstacle_rock',
@@ -151,13 +183,16 @@ export class GameRenderer {
 
         // Update or create sprites for each entity
         for (const entity of gameState.entities) {
+            // Doors are rendered by the background layer; skip standalone sprites.
+            if (isDoorEntityType(entity.type)) continue;
+
             activeEntityIds.add(entity.id);
 
             // Use level sprite for obstacle-type entities
             const isObstacle = OBSTACLE_KEYS[entity.type] !== undefined;
             const sprite = isObstacle
                 ? this._getOrCreateLevelSprite(entity.id, OBSTACLE_KEYS[entity.type]!)
-                : this._getOrCreateEntitySprite(entity.id, entity.type as EntityType);
+                : this._getOrCreateEntitySprite(entity.id, resolveEntityType(entity.type));
 
             if (sprite && entity.components.position) {
                 const x = entity.components.position.x;
@@ -187,10 +222,13 @@ export class GameRenderer {
     // -------------------------------------------------------------------------
 
     private _renderBackground(gameState: GameState): void {
-        // Build a cache key that covers room position + door states
-        const doors = gameState.room?.doors ?? [];
+        // Build a cache key that covers room position + door direction/lock states
+        const doors: RoomDoor[] = gameState.room?.doors ?? [];
         const doorSig = doors
-            .map(d => `${d.type}:${d.components?.locked ? '1' : '0'}`)
+            .map(d => {
+                const dir = resolveDoorDirection(d) ?? d.type;
+                return `${dir}:${resolveDoorLocked(d) ? '1' : '0'}`;
+            })
             .sort()
             .join(',');
         const roomPos = gameState.room?.position ?? [0, 0];
@@ -205,13 +243,9 @@ export class GameRenderer {
         // Build a set of door cells: map from "col,row" → door direction + locked state
         const doorCells = new Map<string, { dir: DoorDir; locked: boolean }>();
         for (const door of doors) {
-            const type  = door.type as string;
-            const locked = !!door.components?.locked;
-
-            // Type is "door_north", "door_south", etc.
-            const dirMatch = type.match(/door_(north|south|east|west)/);
-            if (!dirMatch) continue;
-            const dir = dirMatch[1] as DoorDir;
+            const dir = resolveDoorDirection(door);
+            if (!dir) continue;
+            const locked = resolveDoorLocked(door);
             const { col, row } = DOOR_POSITIONS[dir];
 
             // Mark ~4 cells around the door position as door cells

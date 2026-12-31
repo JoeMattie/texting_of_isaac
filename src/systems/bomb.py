@@ -108,3 +108,5 @@ class BombSystem(esper.Processor):
             # Apply damage if within blast radius
             if distance <= radius:
                 health.current -= damage
+                if esper.has_component(ent, Player):
+                    esper.add_component(ent, Invincible(Config.INVINCIBILITY_DURATION))

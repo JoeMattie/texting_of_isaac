@@ -12,7 +12,7 @@ class Config:
     # Player stats
     PLAYER_SPEED: float = 5.0
     PLAYER_DAMAGE: float = 1.0
-    PLAYER_FIRE_RATE: float = 2.0
+    PLAYER_FIRE_RATE: float = 2.5
     PLAYER_SHOT_SPEED: float = 8.0
     PLAYER_MAX_HP: int = 6
     PLAYER_HITBOX: float = 0.3
@@ -123,5 +123,5 @@ class Config:
         1: 1.0, 2: 1.2, 3: 1.5
     }
     FLOOR_ENEMY_COUNT_RANGES: dict[int, tuple[int, int]] = {
-        1: (3, 5), 2: (4, 6), 3: (5, 7)
+        1: (1, 2), 2: (2, 3), 3: (2, 4)
     }

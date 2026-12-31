@@ -509,6 +509,7 @@ def test_lock_all_doors_locks_doors():
     )
     dungeon.start_position = start_pos
 
+    esper.switch_world("main")
     manager = RoomManager(dungeon)
 
     # Spawn unlocked door
@@ -546,6 +547,7 @@ def test_unlock_all_doors_unlocks_doors():
     )
     dungeon.start_position = start_pos
 
+    esper.switch_world("main")
     manager = RoomManager(dungeon)
 
     # Spawn locked door

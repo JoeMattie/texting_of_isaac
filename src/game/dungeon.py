@@ -104,11 +104,12 @@ def get_opposite_direction(direction: str) -> str:
     return opposites[direction]
 
 
-def generate_dungeon(target_size: int = 15) -> Dungeon:
+def generate_dungeon(target_size: int = 15, floor: int = 1) -> Dungeon:
     """Generate dungeon using main path first algorithm.
 
     Args:
         target_size: Target number of rooms (12-18)
+        floor: Floor number for enemy difficulty scaling
 
     Returns:
         Complete dungeon with guaranteed path to boss
@@ -119,7 +120,7 @@ def generate_dungeon(target_size: int = 15) -> Dungeon:
     max_attempts = 10
     for attempt in range(max_attempts):
         try:
-            return _generate_dungeon_attempt(target_size)
+            return _generate_dungeon_attempt(target_size, floor)
         except RuntimeError as e:
             if attempt == max_attempts - 1:
                 raise RuntimeError(f"Failed to generate dungeon after {max_attempts} attempts") from e
@@ -127,7 +128,7 @@ def generate_dungeon(target_size: int = 15) -> Dungeon:
             continue
 
 
-def _generate_dungeon_attempt(target_size: int = 15) -> Dungeon:
+def _generate_dungeon_attempt(target_size: int = 15, floor: int = 1) -> Dungeon:
     """Single attempt to generate a dungeon.
 
     Args:
@@ -178,7 +179,7 @@ def _generate_dungeon_attempt(target_size: int = 15) -> Dungeon:
             position=next_pos,
             room_type=room_type,
             doors={},
-            enemies=_generate_enemy_config(room_type) if room_type in [RoomType.COMBAT, RoomType.MINIBOSS] else []
+            enemies=_generate_enemy_config(room_type, floor) if room_type in [RoomType.COMBAT, RoomType.MINIBOSS] else []
         )
         dungeon.rooms[next_pos] = room
 
@@ -256,21 +257,30 @@ def _choose_next_position(current: tuple[int, int], existing_rooms: dict[tuple[i
     return random.choice(available)
 
 
-def _generate_enemy_config(room_type: RoomType) -> list[dict]:
+def _generate_enemy_config(room_type: RoomType, floor: int = 1) -> list[dict]:
     """Generate enemy spawn configuration for room.
 
     Args:
         room_type: Type of room
+        floor: Current floor number for difficulty scaling
 
     Returns:
         List of enemy spawn configs
     """
     if room_type == RoomType.COMBAT:
-        num_enemies = random.randint(2, 5)
-        enemy_types = ["chaser", "shooter", "orbiter", "turret", "tank"]
+        low, high = Config.FLOOR_ENEMY_COUNT_RANGES.get(floor, (1, 2))
+        num_enemies = random.randint(low, high)
+
+        # Weighted pools: dangerous enemies appear more often on deeper floors
+        if floor <= 1:
+            pool = ["chaser", "chaser", "shooter", "shooter", "orbiter", "turret"]
+        elif floor == 2:
+            pool = ["chaser", "shooter", "shooter", "orbiter", "turret", "tank"]
+        else:
+            pool = ["chaser", "shooter", "orbiter", "orbiter", "turret", "tank"]
 
         return [
-            {"type": random.choice(enemy_types), "count": 1}
+            {"type": random.choice(pool), "count": 1}
             for _ in range(num_enemies)
         ]
     elif room_type == RoomType.MINIBOSS:

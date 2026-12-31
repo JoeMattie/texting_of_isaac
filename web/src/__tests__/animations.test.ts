@@ -15,7 +15,7 @@ import {
 describe('Animation Configs', () => {
   it('should have config for player', () => {
     expect(ANIMATION_CONFIGS.player).toBeDefined();
-    expect(ANIMATION_CONFIGS.player.bob).toBeDefined();
+    expect(ANIMATION_CONFIGS.player!.bob).toBeDefined();
   });
 
   it('should have config for all enemy types', () => {
@@ -31,7 +31,7 @@ describe('Animation Configs', () => {
     const pickupTypes: EntityType[] = ['heart', 'coin', 'bomb', 'item'];
     for (const type of pickupTypes) {
       expect(ANIMATION_CONFIGS[type]).toBeDefined();
-      expect(ANIMATION_CONFIGS[type].bob).toBeDefined();
+      expect(ANIMATION_CONFIGS[type]!.bob).toBeDefined();
     }
   });
 });

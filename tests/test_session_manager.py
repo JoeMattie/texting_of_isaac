@@ -80,3 +80,51 @@ def test_session_cleanup():
     manager.remove_session(session_id)
 
     assert manager.get_session(session_id) is None
+
+
+@pytest.mark.asyncio
+async def test_session_player_can_shoot():
+    """Pressed shoot keys must reach ShootingSystem (regression: web player couldn't shoot)."""
+    from src.components.combat import Projectile
+
+    session = GameSession("shoot_test")
+    await session.initialize_game()
+    session.handle_input("ArrowRight", "press")
+    await session.update_game(1.0 / 30.0)
+
+    esper.switch_world(session.world_name)
+    projectiles = list(esper.get_components(Projectile))
+    assert len(projectiles) >= 1
+
+
+@pytest.mark.asyncio
+async def test_session_holding_bomb_key_places_only_one_bomb():
+    """Holding the bomb key should consume exactly one bomb (edge-triggered)."""
+    from src.components.dungeon import Currency
+    from src.components.core import Position
+    from src.components.game import Player
+
+    session = GameSession("bomb_test")
+    await session.initialize_game()
+    session.handle_input("e", "press")
+    for _ in range(4):
+        await session.update_game(1.0 / 30.0)
+
+    esper.switch_world(session.world_name)
+    currency = None
+    for _, (player, cur) in esper.get_components(Player, Currency):
+        currency = cur
+        break
+    assert currency is not None
+    assert currency.bombs == 2  # started with 3, exactly one consumed
+
+
+@pytest.mark.asyncio
+async def test_session_state_has_start_minimap_and_room_position():
+    session = GameSession("minimap_test")
+    await session.initialize_game()
+    state = session.get_game_state()
+
+    assert state["room"]["position"] == [0, 0]
+    assert state["session"]["roomPosition"] == [0, 0]
+    assert any(r["type"] == "start" and r["x"] == 0 and r["y"] == 0 for r in state["session"]["minimap"])

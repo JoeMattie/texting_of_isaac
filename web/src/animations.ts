@@ -11,9 +11,13 @@ export type EntityType =
   | 'enemy_orbiter'
   | 'enemy_turret'
   | 'enemy_tank'
+  | 'boss_A'
+  | 'boss_B'
+  | 'boss_C'
   | 'projectile'
   | 'enemy_projectile'
   | 'door'
+  | 'trapdoor'
   | 'heart'
   | 'coin'
   | 'bomb'
@@ -78,6 +82,17 @@ export const ANIMATION_CONFIGS: Partial<Record<EntityType, AnimationConfig>> = {
     bob: { amplitude: 1, frequency: 0.5 },
   },
 
+  // Bosses: heavier pulse/bob to stand out from regular enemies
+  boss_A: {
+    pulse: { minScale: 1.0, maxScale: 1.08, frequency: 1.5 },
+  },
+  boss_B: {
+    pulse: { minScale: 1.0, maxScale: 1.08, frequency: 2 },
+  },
+  boss_C: {
+    pulse: { minScale: 1.0, maxScale: 1.1, frequency: 2.5 },
+  },
+
   // Projectiles: different for player vs enemy
   projectile: {
     rotate: { speed: 360 },
@@ -104,8 +119,9 @@ export const ANIMATION_CONFIGS: Partial<Record<EntityType, AnimationConfig>> = {
     pulse: { minScale: 1.0, maxScale: 1.15, frequency: 2 },
   },
 
-  // Doors: static (no continuous animation)
+  // Doors and trapdoors: static (no continuous animation)
   door: {},
+  trapdoor: {},
 
   // Static elements
   obstacle: {},
